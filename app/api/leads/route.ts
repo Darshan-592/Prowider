@@ -74,9 +74,22 @@ export async function POST(request: NextRequest) {
     } catch (allocationError) {
       console.error("Allocation error:", allocationError);
 
+      const errorMessage =
+        allocationError instanceof Error
+          ? allocationError.message
+          : String(allocationError);
+
+      await prisma.lead.update({
+        where: { id: lead.id },
+        data: {
+          status: "PENDING",
+          pendingReason: errorMessage,
+        },
+      });
+
       allocation = {
         success: false,
-        message: "Lead saved. Allocation is pending retry.",
+        message: errorMessage,
         providerIds: [],
       };
     }

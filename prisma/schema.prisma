@@ -1,0 +1,172 @@
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum LeadStatus {
+  PENDING
+  ALLOCATED
+}
+
+enum SubscriptionStatus {
+  PENDING
+  ACTIVE
+  FAILED
+  CANCELLED
+  EXPIRED
+}
+
+enum PaymentStatus {
+  RECEIVED
+  SUCCESS
+  FAILED
+  INVALID
+}
+
+enum NotificationStatus {
+  PENDING
+  SENT
+  FAILED
+}
+
+model Service {
+  id        Int      @id @default(autoincrement())
+  name      String   @unique
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  providers ProviderService[]
+  leads     Lead[]
+  rotation  AllocationRotation?
+}
+
+model Provider {
+  id           Int      @id @default(autoincrement())
+  name         String
+  email        String   @unique
+  mobile       String?  @unique
+  monthlyQuota Int      @default(10)
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+
+  services      ProviderService[]
+  assignments   LeadAssignment[]
+  monthlyQuotas ProviderMonthlyQuota[]
+  subscriptions Subscription[]
+  paymentEvents PaymentEvent[]
+}
+
+model ProviderService {
+  id         Int @id @default(autoincrement())
+  providerId Int
+  serviceId  Int
+
+  provider Provider @relation(fields: [providerId], references: [id])
+  service  Service  @relation(fields: [serviceId], references: [id])
+
+  @@unique([providerId, serviceId])
+}
+
+model Lead {
+  id              Int        @id @default(autoincrement())
+  customerName    String
+  mobile          String
+  city            String
+  description     String
+  serviceId       Int
+  status          LeadStatus @default(PENDING)
+  pendingReason   String?
+  createdAt       DateTime   @default(now())
+
+  service     Service          @relation(fields: [serviceId], references: [id])
+  assignments LeadAssignment[]
+
+  @@unique([mobile, serviceId])
+  @@index([serviceId, createdAt])
+}
+
+model LeadAssignment {
+  id         Int      @id @default(autoincrement())
+  leadId     Int
+  providerId Int
+  assignedAt DateTime @default(now())
+
+  lead         Lead            @relation(fields: [leadId], references: [id])
+  provider     Provider        @relation(fields: [providerId], references: [id])
+  notification NotificationLog?
+
+  @@unique([leadId, providerId])
+  @@index([providerId, assignedAt])
+}
+
+model ProviderMonthlyQuota {
+  id            Int      @id @default(autoincrement())
+  providerId    Int
+  month         String
+  assignedCount Int      @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  provider Provider @relation(fields: [providerId], references: [id])
+
+  @@unique([providerId, month])
+}
+
+model AllocationRotation {
+  id          Int      @id @default(autoincrement())
+  serviceId   Int      @unique
+  nextIndex   Int      @default(0)
+  updatedAt   DateTime @updatedAt
+
+  service Service @relation(fields: [serviceId], references: [id])
+}
+
+model Subscription {
+  id          Int                @id @default(autoincrement())
+  providerId  Int
+  planName    String
+  amount      Decimal            @db.Decimal(10, 2)
+  status      SubscriptionStatus @default(PENDING)
+  startedAt   DateTime?
+  expiresAt   DateTime?
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+
+  provider     Provider       @relation(fields: [providerId], references: [id])
+  paymentEvents PaymentEvent[]
+}
+
+model PaymentEvent {
+  id              Int           @id @default(autoincrement())
+  providerId      Int
+  subscriptionId  Int?
+  externalEventId String        @unique
+  eventType       String
+  status          PaymentStatus @default(RECEIVED)
+  signatureValid  Boolean       @default(false)
+  payload         Json?
+  processedAt     DateTime?
+  createdAt       DateTime      @default(now())
+
+  provider     Provider       @relation(fields: [providerId], references: [id])
+  subscription Subscription?  @relation(fields: [subscriptionId], references: [id])
+}
+
+model NotificationLog {
+  id             Int                @id @default(autoincrement())
+  assignmentId   Int                @unique
+  status         NotificationStatus @default(PENDING)
+  attemptCount   Int                @default(0)
+  lastError      String?
+  nextRetryAt    DateTime?
+  sentAt         DateTime?
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
+
+  assignment LeadAssignment @relation(fields: [assignmentId], references: [id])
+}

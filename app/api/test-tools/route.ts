@@ -123,47 +123,49 @@ export async function POST(request: NextRequest) {
         );
       }
 
-      const results = await Promise.all(
-        Array.from({ length: count }, async (_, index) => {
-          const serviceId = (index % 3) + 1;
+      // Process leads sequentially to avoid exhausting
+      // the database connection pool.
+      const results = [];
 
-          const mobile =
-            "9" +
-            Date.now().toString().slice(-9) +
-            String(index).padStart(2, "0");
+      for (let index = 0; index < count; index++) {
+        const serviceId = (index % 3) + 1;
 
-          try {
-            const lead = await prisma.lead.create({
-              data: {
-                customerName: `Test Customer ${index + 1}`,
-                mobile,
-                city: "Bengaluru",
-                description: "Test lead generated from test tools.",
-                serviceId,
-              },
-            });
+        const mobile =
+          "9" +
+          Date.now().toString().slice(-9) +
+          String(index).padStart(2, "0");
 
-            const allocation = await allocateLead(lead.id);
+        try {
+          const lead = await prisma.lead.create({
+            data: {
+              customerName: `Test Customer ${index + 1}`,
+              mobile,
+              city: "Bengaluru",
+              description: "Test lead generated from test tools.",
+              serviceId,
+            },
+          });
 
-            return {
-              leadId: lead.id,
-              success: allocation.success,
-              message: allocation.message,
-              providerIds: allocation.providerIds,
-            };
-          } catch (error) {
-            console.error("Test lead generation error:", error);
+          const allocation = await allocateLead(lead.id);
 
-            return {
-              success: false,
-              message:
-                error instanceof Error
-                  ? error.message
-                  : "Lead generation failed.",
-            };
-          }
-        })
-      );
+          results.push({
+            leadId: lead.id,
+            success: allocation.success,
+            message: allocation.message,
+            providerIds: allocation.providerIds,
+          });
+        } catch (error) {
+          console.error("Test lead generation error:", error);
+
+          results.push({
+            success: false,
+            message:
+              error instanceof Error
+                ? error.message
+                : "Lead generation failed.",
+          });
+        }
+      }
 
       return NextResponse.json({
         message: "Lead generation test completed.",

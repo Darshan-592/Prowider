@@ -1,67 +1,51 @@
-# Prowider – Lead Generation & Automatic Provider Allocation System
+# Prowider – Lead Generation and Automatic Distribution System
 
-Prowider is a full-stack lead management platform built using Next.js, TypeScript, PostgreSQL and Prisma ORM. It accepts customer service requests and automatically distributes leads among eligible service providers based on allocation rules, monthly quotas and persistent rotation.
+## 1. Project Overview
 
-## Features
+Prowider is a full-stack lead generation platform that collects customer service requests and automatically distributes leads among registered service providers based on predefined allocation rules, monthly quotas, and provider availability.
 
-- Customer service request form.
-- PostgreSQL database integration using Prisma ORM.
-- Duplicate lead prevention using mobile number and service type.
-- Automatic allocation of exactly three providers per lead.
-- Mandatory provider selection and fair round-robin rotation.
-- Monthly provider quota management (10 leads per provider).
-- Inactive provider and quota exhaustion handling.
-- Pending allocation tracking and retry.
-- Provider dashboard with search, filtering and pagination.
-- Automatic dashboard updates through polling.
+## 2. Technology Stack
+
+- Frontend: Next.js, React, TypeScript
+- Backend: Next.js API Routes
+- Database: PostgreSQL
+- ORM: Prisma
+- Deployment: Vercel
+- Database Hosting: Neon PostgreSQL
+
+## 3. Main Features
+
+- Customer lead submission.
+- Duplicate lead prevention using mobile number and service.
+- Automatic distribution of each lead to three providers.
+- Mandatory provider allocation rules.
+- Fair rotation among eligible providers.
+- Monthly provider quota management.
+- Pending allocation when mandatory providers are unavailable or reach quota.
+- Provider dashboard with search, filters, and pagination.
+- Automatic dashboard refresh.
 - Subscription and payment webhook simulation.
-- HMAC-SHA256 webhook signature validation.
-- Duplicate payment event protection.
-- Notification failure simulation and retry.
-- Protected test tools dashboard.
+- Payment signature validation and duplicate-event protection.
+- Notification failure tracking and retry simulation.
+- Protected testing dashboard.
 
-## Technology Stack
+## 4. Allocation Rules
 
-| Technology | Purpose |
-|---|---|
-| Next.js 16 | Frontend and backend |
-| React | User interface |
-| TypeScript | Application development |
-| PostgreSQL | Database |
-| Prisma ORM | Database access |
-| Node.js | Runtime |
-| PowerShell | API testing |
+Each successfully allocated lead is assigned to exactly three providers.
 
-## Project Structure
+| Service | Mandatory Providers | Additional Providers |
+|---|---|---|
+| Service 1 | Provider 1 | Any two of Providers 2, 3, 4 |
+| Service 2 | Provider 5 | Any two of Providers 6, 7, 8 |
+| Service 3 | Providers 1 and 4 | Any one of Providers 2, 3, 5, 6, 7, 8 |
 
-```text
-prowider-app/
-├── app/
-│   ├── api/
-│   │   ├── allocations/
-│   │   ├── dashboard/
-│   │   ├── leads/
-│   │   ├── subscribe/
-│   │   ├── test-tools/
-│   │   └── webhook/
-│   ├── dashboard/
-│   ├── request-service/
-│   └── test-tools/
-├── lib/
-│   ├── allocation.ts
-│   └── prisma.ts
-├── prisma/
-│   ├── migrations/
-│   ├── schema.prisma
-│   └── seed.cjs
-├── .env.example
-├── prisma.config.ts
-└── package.json
-```
+Each provider has a monthly quota of 10 leads.
 
-## Database Design
+The system uses persistent rotation and database transactions to manage allocation. If a mandatory provider is unavailable or has exhausted their quota, the lead remains pending for later allocation.
 
-PostgreSQL is used for persistent storage.
+## 5. Database Design
+
+The application uses PostgreSQL with Prisma ORM.
 
 Main database models:
 
@@ -76,157 +60,99 @@ Main database models:
 - PaymentEvent
 - NotificationLog
 
-Unique constraints prevent duplicate leads, duplicate provider assignments, duplicate monthly quota records and duplicate payment events.
+Unique constraints help prevent duplicate customer requests, duplicate provider assignments, duplicate payment events, and duplicate notification records.
 
-## Provider Allocation Rules
-
-Three providers are assigned to every successfully allocated lead.
-
-| Service | Mandatory providers | Remaining providers |
-|---|---|---|
-| Service 1 | Provider 1 | 2, 3, 4 |
-| Service 2 | Provider 5 | 6, 7, 8 |
-| Service 3 | Providers 1 and 4 | 2, 3, 5, 6, 7, 8 |
-
-Additional rules:
-
-- Each provider has a monthly quota of 10 leads.
-- Remaining providers are selected using persistent round-robin rotation.
-- Inactive providers are excluded.
-- A lead remains pending if a mandatory provider is unavailable or has exhausted the monthly quota.
-- Database transactions and PostgreSQL advisory locking protect allocation consistency.
-
-## Application Pages
-
-| Route | Description |
-|---|---|
-| `/` | Home page |
-| `/request-service` | Customer service request form |
-| `/dashboard` | Provider allocation and lead dashboard |
-| `/test-tools` | Protected testing dashboard |
-
-## API Endpoints
+## 6. API Endpoints
 
 | Method | Endpoint | Purpose |
 |---|---|---|
 | POST | `/api/leads` | Submit a customer lead |
-| GET | `/api/dashboard` | Retrieve dashboard information |
-| GET | `/api/leads/dashboard` | Retrieve lead dashboard data |
-| POST | `/api/allocations/retry` | Retry pending allocations |
-| POST | `/api/allocations` | Process pending allocations |
-| POST | `/api/subscribe` | Create a pending subscription |
+| GET | `/api/dashboard` | Retrieve dashboard data |
+| POST | `/api/subscribe` | Create a subscription |
 | POST | `/api/webhook/payment-success` | Process payment webhook events |
-| GET/POST | `/api/test-tools` | Protected testing operations |
+| GET/POST | `/api/test-tools` | Testing and monitoring |
+| POST | `/api/allocations/retry` | Retry pending allocations |
 
-## Payment Webhook Security
+## 7. Payment Webhook Security
 
-Payment simulation uses HMAC-SHA256 signature verification.
+The payment webhook uses HMAC SHA-256 signature validation.
 
-- Valid successful payments activate subscriptions.
-- Failed payments update subscription status.
-- Invalid signatures are rejected.
-- Duplicate external payment event IDs are prevented through a database unique constraint.
-- Payment events are stored for tracking.
+It supports:
+- Successful payment simulation.
+- Failed payment simulation.
+- Invalid signature rejection.
+- Duplicate webhook event protection.
+- Subscription activation after successful payment verification.
 
-The payment integration is a simulation and does not process real payments.
+## 8. Testing
 
-## Notification Handling
+The protected Test Tools dashboard provides:
 
-Notification delivery is simulated.
+- Generation of 1, 10, and 20 test leads.
+- Payment webhook simulations.
+- Provider quota monitoring.
+- Pending allocation retries.
+- Notification failure and retry simulations.
 
-Failed notification records are retained and can be retried. Successful simulated retries update notification status without recreating lead assignments.
+Notification delivery is simulated. No real email or SMS messages are sent.
 
-No real email or SMS delivery is configured.
+The 20-lead test was run sequentially. True simultaneous 20-request concurrency testing remains to be verified.
 
-## Installation and Setup
+## 9. Environment Variables
 
-### Requirements
+Create a `.env` file using these variables:
 
-- Node.js
-- npm
-- PostgreSQL
+```env
+DATABASE_URL="your-postgresql-connection-string"
+PAYMENT_WEBHOOK_SECRET="your-webhook-secret"
+TEST_TOOLS_PASSWORD="your-test-tools-password"
+```
 
-### 1. Clone the repository
+Never commit `.env` or expose database credentials.
+
+## 10. Local Setup
+
+Clone the repository:
 
 ```bash
 git clone https://github.com/Darshan-592/Prowider.git
 cd Prowider
 ```
 
-### 2. Install dependencies
+Install dependencies:
 
 ```bash
 npm install
 ```
 
-### 3. Configure environment variables
+Configure the environment variables in `.env`.
 
-Create a `.env` file using `.env.example` as a reference.
-
-Configure:
-
-```env
-DATABASE_URL="postgresql://USER:PASSWORD@HOST:5432/prowider_db"
-PAYMENT_WEBHOOK_SECRET="your-webhook-secret"
-TEST_TOOLS_PASSWORD="your-test-tools-password"
-```
-
-Use your own PostgreSQL credentials and strong secrets. Never commit `.env` to GitHub.
-
-### 4. Generate Prisma Client
+Generate Prisma Client:
 
 ```bash
 npx prisma generate
 ```
 
-### 5. Apply database migrations
+Apply database migrations:
 
 ```bash
 npx prisma migrate deploy
 ```
 
-### 6. Seed initial data
-
-```bash
-node prisma/seed.cjs
-```
-
-The seed initializes three services, eight providers, their service mappings and monthly allocation rotation records.
-
-### 7. Start the development server
+Start the application:
 
 ```bash
 npm run dev
 ```
 
-Open:
+Open `http://localhost:3000`.
 
-http://localhost:3000
+## 11. Live Demo
 
-## Testing
+**Production URL:** https://prowider-puce.vercel.app
 
-The protected test tools dashboard supports:
+**GitHub Repository:** https://github.com/Darshan-592/Prowider
 
-- Generating test leads.
-- Retrying pending allocations.
-- Simulating successful payments.
-- Simulating failed payments.
-- Testing duplicate payment events.
-- Testing invalid webhook signatures.
-- Simulating notification failures.
-- Retrying failed notifications.
-- Viewing provider quotas and pending allocations.
+## 12. Conclusion
 
-Production compilation can be checked using:
-
-```bash
-npm run build
-```
-
-## GitHub Repository
-
-https://github.com/Darshan-592/Prowider
-
-## Project Objective
-
-The objective of Prowider is to demonstrate a reliable lead generation and automatic provider distribution platform with persistent database storage, quota management, fair allocation, payment webhook security and failure recovery.
+Prowider demonstrates full-stack development using Next.js, PostgreSQL, Prisma, automated lead distribution, provider quota management, payment webhook security, and cloud deployment.

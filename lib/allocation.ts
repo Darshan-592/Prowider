@@ -235,12 +235,18 @@ async function allocateInsideTransaction(
 }
 
 export async function allocateLead(leadId: number) {
-  return prisma.$transaction(async (tx) => {
-    await tx.$queryRaw`
-    SELECT true AS locked
-    FROM (SELECT pg_advisory_xact_lock(20261222)) AS lock_result
-    `;
+  return prisma.$transaction(
+    async (tx) => {
+      await tx.$queryRaw`
+        SELECT true AS locked
+        FROM (SELECT pg_advisory_xact_lock(20261222)) AS lock_result
+      `;
 
-    return allocateInsideTransaction(tx, leadId);
-  });
+      return allocateInsideTransaction(tx, leadId);
+    },
+    {
+      maxWait: 10000,
+      timeout: 15000,
+    }
+  );
 }
